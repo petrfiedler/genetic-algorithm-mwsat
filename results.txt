@@ -1,0 +1,104 @@
+Dataset: data/wuf20-91/wuf20-91-M
+Satisfied percentage: 1.0
+Mean relative error: 0.0008885957754815461
+Std relative error: 0.004110484638575104
+Mean generations: 74.40700000000001
+Std generations: 66.06968329725821
+
+Dataset: data/wuf20-91/wuf20-91-N
+Satisfied percentage: 1.0
+Mean relative error: 0.0009982436877242343
+Std relative error: 0.0046565198819110915
+Mean generations: 74.702
+Std generations: 66.30117944652268
+
+Dataset: data/wuf20-91/wuf20-91-Q
+Satisfied percentage: 0.809
+Mean relative error: 0.2345608609052853
+Std relative error: 0.24294282985107638
+Mean generations: 366.55999999999995
+Std generations: 43.367056621357186
+
+Dataset: data/wuf20-91/wuf20-91-R
+Satisfied percentage: 0.821
+Mean relative error: 0.22670847198019445
+Std relative error: 0.23211891555969183
+Mean generations: 367.036
+Std generations: 42.05644664020012
+
+Dataset: data/wuf50-218/wuf50-218-M
+Satisfied percentage: 0.995
+Mean relative error: 0.0005994328271114991
+Std relative error: 0.0016295706866818345
+Mean generations: 115.961
+Std generations: 88.21411213065628
+
+Dataset: data/wuf50-218/wuf50-218-N
+Satisfied percentage: 0.994
+Mean relative error: 0.0008553192551916452
+Std relative error: 0.0026570899136383807
+Mean generations: 115.64399999999999
+Std generations: 87.138625557212
+
+Dataset: data/wuf50-218/wuf50-218-Q
+Satisfied percentage: 0.222
+Mean relative error: 0.36587265002011415
+Std relative error: 0.254463615241529
+Mean generations: 475.08200000000005
+Std generations: 22.64986260443979
+
+Dataset: data/wuf50-218/wuf50-218-R
+Satisfied percentage: 0.216
+Mean relative error: 0.3509182358383113
+Std relative error: 0.19646359288275383
+Mean generations: 475.16200000000003
+Std generations: 21.616566702415994
+
+Dataset: data/wuf75-325/wuf75-325-M
+Satisfied percentage: 0.939
+Mean relative error: 0.0013858237827755263
+Std relative error: 0.0033492773420424325
+Mean generations: 182.483
+Std generations: 115.12575389981167
+
+Dataset: data/wuf75-325/wuf75-325-N
+Satisfied percentage: 0.955
+Mean relative error: 0.0031114588287312443
+Std relative error: 0.010384422830725243
+Mean generations: 178.418
+Std generations: 115.67016847917185
+
+Dataset: data/wuf75-325/wuf75-325-Q
+Satisfied percentage: 0.072
+Mean relative error: 0.3944730992892635
+Std relative error: 0.19777213043927075
+Mean generations: 497.29299999999995
+Std generations: 16.83213744596924
+
+Dataset: data/wuf75-325/wuf75-325-R
+Satisfied percentage: 0.08
+Mean relative error: 0.3964781226280683
+Std relative error: 0.2262795398921974
+Mean generations: 498.86400000000003
+Std generations: 17.60982407635011
+
+Dataset: data/wuf100-430/wuf100-430-M (no reference)
+Satisfied percentage: 0.723
+Mean generations: 324.86899999999997
+Std generations: 98.96195702895129
+
+Dataset: data/wuf100-430/wuf100-430-N (no reference)
+Satisfied percentage: 0.73
+Mean generations: 322.515
+Std generations: 100.89169477712227
+
+Dataset: data/wuf100-430/wuf100-430-Q (no reference)
+Satisfied percentage: 0.034
+Mean generations: 503.727
+Std generations: 17.649033146322772
+
+Dataset: data/wuf100-430/wuf100-430-R (no reference)
+Satisfied percentage: 0.031
+Mean generations: 502.6069999999999
+Std generations: 15.083297086512617
+

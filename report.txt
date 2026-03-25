@@ -1,0 +1,1413 @@
+Řešenı́ problému max. vážené splnitelnosti
+booleovské formule (MWSAT) pokročilou
+iterativnı́ metodou
+Petr Fiedler
+16. ledna 2025
+
+1
+
+Úvod
+
+Cı́lem této práce je využı́t některou z pokročilých heuristik, a to simulované ochlazovánı́ nebo genetický algoritmus, pro řešenı́ problému maximálnı́ vážené splnitelnosti
+booleovské formule (MWSAT). Tento problém je definován následovně.
+Je dán vektor X n proměnných (x1 , . . . , xn )⊺ , xi ∈ {0, 1}, dále Booleova formule
+F těchto proměnných v konjunktivnı́ normálnı́ formě o m klauzulı́ch (součtových termech), dále pak pro každou proměnnou xi váha w(xi ). Úkolem je sestrojit ohodnocenı́
+h proměnných X takové, že h(F ) = 1 a součet vah proměnných ohodnocených 1 je
+maximálnı́ [1].
+Práce se skládá z implementace heuristiky, jejı́ho lazenı́ – hledánı́ optimálnı́ho nastavenı́ pro co nejvyššı́ úspěšnost a efektivitu napřı́č různými testovacı́mi sadami (white
+box fáze) a následného vyhodnocenı́ úspěšnosti a efektivnosti nalazené heuristiky (black
+box fáze). Vı́ce informacı́ lze nalézt v zadánı́ [2].
+
+2
+
+Řešenı́
+
+Pro řešenı́ problému MWSAT jsem se rozhodl využı́t genetický algoritmus, který jsem
+implementoval v jazyce C++. Jádrem genetického algoritmu je následujı́cı́ metoda solve
+obsahujı́cı́ cyklus metod.
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+
+void GASolver::solve() {
+initialize_population();
+evaluate_population();
+while (!stopping_criterion_met()) {
+generation++;
+select_elites();
+selection();
+crossover();
+mutation();
+evaluate_population();
+}
+print_solution();
+}
+
+1
+
+Jednotlivé metody majı́ následujı́cı́ funkce a jsou řešeny následujı́cı́m způsobem.
+• Inicializace (initialize population): Genetický algoritmus je inicializován
+populacı́ obsahujı́cı́ zadaný počet jedinců. Každý z těchto jedinců obsahuje chromozom tvořený binárnı́m vektorem, který představuje kandidátnı́ ohodnocenı́
+proměnných. Tato ohodnocenı́ jsou inicializována rovnoměrně náhodně.
+• Selekce (selection): Z předchozı́ populace jsou vybráni jedinci na základě jejich
+fitness, což je optimalizačnı́ kritérium určujı́cı́ vhodnost daného jedince pro řešenı́
+MWSAT problému. Čı́m vyššı́ fitness, tı́m máme lepšı́ řešenı́.
+Jako metodu selekce jsem zvolil turnajovou selekci [3]. Výhoda turnajové selekce
+je, že vybı́rá jedince do nové generace ne na základě přı́mé hodnoty jejich fitness,
+ale na základě jejich pořadı́ dle fitness. Tı́mto je tato selekčnı́ metoda robustnı́
+vůči různým škálám fitness mezi jedinci. Dalšı́ výhodou této metody je snadná
+kontrola selekčnı́ho tlaku nastavenı́m velikosti turnaje. Tı́m vyvažujeme diverzifikaci a intenzifikaci.
+Předmětem lazenı́ při nasazovánı́ heuristiky tedy nebude výběr metody, ale velikost turnaje.
+• Křı́ženı́ (crossover): Z jedinců vybraných selekcı́ jsou vytvořeni jedinci novı́.
+Ti jsou potomky náhodně vybraných dvojic jedinců. Jejich chromozom je tvořen
+spojenı́m chromozomů rodičů.
+Implementoval jsem tři metody křı́ženı́: jednobodové, dvoubodové a uniformnı́ [3].
+Předmětem lazenı́ bude výběr jedné z těchto metod.
+• Mutace (mutation): Novı́ jedinci jsou dále mutováni. To je provedeno tak, že se
+s určitou malou pravděpodobnostı́ změnı́ ohodnocenı́ proměnné – to nastává pro
+každého jedince a každou proměnnou. Tato pravděpodobnost bude dále předmětem lazenı́. Mutacı́ zajišt’ujeme diverzifikaci kandidujı́cı́ch řešenı́.
+• Elitismus (select elites): Z jedinců předchozı́ generace je vybráno několik nejlepšı́ch jedinců. Tito jedinci jsou přidáni zpět k nově vytvořené generaci. Tı́mto
+zajistı́me, že nepřijdeme o ty nejlepšı́ nalezené jedince křı́ženı́m a mutacı́. Maximálnı́ fitness v každé generaci bude v důsledku toho rostoucı́.
+• Ověřenı́ zastavujı́cı́ho kritéria (stopping criterion met): K zastavenı́ dojde, pokud nastane jeden z následujı́cı́ch přı́padů.
+– Počet generacı́ dosáhne limitu.
+– Nejlepšı́ a nejhoršı́ jedinci v populaci jsou totožnı́.
+– Po určitý počet generacı́ nedošlo ke zlepšenı́ fitness nejlepšı́ho nalezeného
+jedince. Tento počet nazveme trpělivost.
+Dı́ky tomu algoritmus neběžı́ zbytečně dlouho. Po nalezenı́ optimálnı́ho řešenı́
+běžı́ algoritmus maximálně tolik generacı́, kolik nastavı́me. Pokud však budeme
+na tato ukončujı́cı́ kritéria přı́liš přı́snı́, může se stát, že dojde ke zbytečnému
+předčasnému ukončenı́.
+2
+
+• Vyhodnocenı́ populace (evaluate population): Na konci populace dojde k
+návratu elitnı́ch jedinců a jejı́mu vyhodnocenı́. Tedy jsou spočı́tány hodnoty fitness a jsou vyhodnocena kritéria pro zastavenı́ na základě fitness.
+Heuristika hledá řešenı́ na dvou úrovnı́ch: musı́ být splňujı́cı́ a musı́ mı́t co nejvyššı́ součet vah proměnných ohodnocených 1. Kdybychom se omezili na množinu
+přı́pustných řešenı́ (kterou bychom našli napřı́klad jinou heuristikou), byla by zaprvé
+konstrukce této množiny přı́liš pomalá a zadruhé by prostor reprezentovaný binárnı́mi
+vektory nebyl spojitý – nemohli bychom přejı́t z jednoho stavu do druhého pouhým
+flipem bitu.
+Pro genetický algoritmus je tedy vhodné připustit všechna řešenı́ a zakódovat informaci o nesplněnı́ formule do fitness daného jedince. Navrhuji tedy počı́tat fitness
+jako
+C1
+W1
++ (1 − ρ)
+, ρ ∈ [0, 1] ,
+(1)
+Fitness(Xi ) := ρ
+W0 + W1
+C0 + C1
+kde W1 představuje součet vah proměnných ohodnocených 1, W0 součet vah ohodnocených 0, C1 počet splněných klauzulı́, C0 počet nesplněných klauzulı́ a ρ je nastavitelný
+parametr.
+Maximalizujeme tedy součet vah a zároveň minimalizujeme počet nesplněných klauzulı́. Obě tyto součásti jsou normalizované, aby se zajistila robustnost napřı́č různými
+instancemi s různými hodnotami vah a různými počty klauzulı́. Parametr ρ dává kontrolu nad balancem součtu vah a součtu splněných klauzulı́. Dı́ky robustnosti zajištěné
+normalizacı́ můžeme najı́t jednu optimálnı́ volbu ρ, kterou můžeme použı́t na problémy,
+o kterých nemáme apriornı́ znalost.
+
+3
+
+White box fáze
+
+White box fáze je prvnı́ fázı́ nasazenı́ heuristiky. Účelem této fáze je naladit heuristiku
+tak, aby co nejefektivněji hledala co nejlepšı́ řešenı́. Heuristika by měla být nastavena
+tak, aby nabývala dobrých výsledků nejen na zkoušených instancı́ch, ale i na instancı́ch
+úplně nových.
+
+3.1
+
+Nastavenı́ fitness
+
+Abych mohl dále ladit parametry heuristiky, je nutné mı́t smysluplně nastavený výpočet
+fitness. Konkrétně se jedná o nastavenı́ konkrétnı́ hodnoty ρ ve mnou navrženém vzorci
+pro výpočet fitness 1.
+Parametr ρ budu ladit na základě pevně nastavených výchozı́ch parametrů, které
+jsem nastavil zkusmo ručně na základě výkonu heuristiky na několika málo náhodně
+vybraných instancı́ch. Cı́lem bylo, aby heuristika dávala alespoň nějaké smysluplné
+výsledky. Důmyslnějšı́ laděnı́ těchto parametrů proběhne v dalšı́ch částech této white
+box fáze. Konkrétně jsou výchozı́ parametry nastaveny dle Tabulky 1.
+Heuristiku s různě nastaveným parametrem ρ budu vyhodnocovat na dvou datových
+sadách [4]:
+• wuf50-218R-M: Váhy podporujı́ nalezenı́ řešenı́.
+3
+
+parametr
+maximálnı́ počet generacı́
+velikost populace
+velikost turnaje
+pravděpodobnost mutace
+počet elit
+křı́ženı́
+trpělivost
+
+hodnota
+10 000
+200
+20
+0,07
+1
+dvoubodové
+30
+
+Tabulka 1: Výchozı́ parametry heuristiky
+• wuf50-218R-Q: Váhy vytvářejı́ zavádějı́cı́ úlohu.
+Obě tyto sady obsahujı́ 100 instancı́. Každá instance obsahuje 50 proměnných a nacházı́
+se v oblasti fázového přechodu. Jejich původnı́ SAT instance se tedy dá označit za těžkou
+ve smyslu Selmanova kritéria [5].
+Pokud heuristika najde řešenı́, které splňuje zadanou formuli, jedná se o přı́pustné
+řešenı́. Cı́lem je maximalizovat počet nalezených přı́pustných řešenı́ pro všechny instance. Zároveň je potřeba minimalizovat odchylku od optimálnı́ho součtu vah. Tu
+změřı́me pomocı́ relativnı́ chyby jako
+errr (Xi ) :=
+
+|w(Xi∗ ) − w(Xi )|
+,
+|w(Xi∗ )|
+
+(2)
+
+kde Xi je nalezené řešenı́ instance i, Xi∗ je optimálnı́ řešenı́ instance i a w(X) je součet
+vah proměnných ohodnocených 1 řešenı́ X.
+Pro každou instanci v datové sadě spustı́m heuristiku pouze jednou. To může způsobit nepřesnost vlivem náhody (stále uvažuji pevný seed 0 pro opakovatelnost experimentu). Jelikož se ale jedná pouze o hledánı́ optimálnı́ volby parametru a ne o závěrečné
+vyhodnocenı́, připouštı́m tuto možnou nepřesnost ve prospěch kratšı́ho výpočetnı́ho
+času.
+Pro každou datovou sadu a hodnotu ρ (z intervalu [0; 0,5] a s krokem 0,1, protože
+ρ ∈ [0, 1] a při volbě výchozı́ch parametrů jsem pozoroval nejlepšı́ výsledky pro nižšı́
+ρ) jsem spočetl poměr přı́pustných řešenı́ a pouze pro přı́pustná řešenı́ jsem spočetl
+průměrnou relativnı́ chybu. Výsledky jsou v Tabulce 2.
+Můžeme pozorovat, že pro datovou sadu, kde váhy napomáhajı́ řešenı́, je optimálnı́
+volba ρ okolo hodnoty 0,1, kde u 81 % instancı́ bylo nalezeno přı́pustné řešenı́ a jejich
+průměrná relativnı́ chyba byla 0,003.
+U sady se zavádějı́cı́mi vahami byla nalezena přı́pustná řešenı́ pouze pro ρ = 0, což
+je speciálnı́ přı́pad, kdy se ve fitness vůbec nebere v úvahu ohodnocenı́ proměnných,
+ale pouze splněnost klauzulı́. I v tomto přı́padě bylo nalezeno pouze 24 % přı́pustných
+řešenı́ a jejich průměrná relativnı́ chyba byla 0,45, což už je vysoká chyba oproti druhé
+datové sadě.
+To znamená, že pokud heuristika nebere v úvahu váhy, stejně má problém s nalezenı́m splnitelného řešenı́. Je potřeba použı́t pokročilejšı́ techniky, jako jsou adaptačnı́
+mechanismy.
+4
+
+ρ
+0,0
+0,1
+0,2
+0,3
+0,4
+0,5
+
+wuf50-218R-M
+wuf50-218R-Q
+% přı́pustných errr % přı́pustných errr
+24
+0,086
+24
+0,45
+81
+0,003
+0
+–
+−4
+58
+10
+0
+–
+30
+0
+0
+–
+23
+0
+0
+–
+15
+0
+0
+–
+Tabulka 2: Výsledky pro různé hodnoty ρ.
+
+3.2
+
+Nasazenı́ adaptačnı́ch mechanismů
+
+Adaptačnı́ mechanismy umožňujı́ dynamicky měnit parametry heuristiky na základě
+aktuálnı́ho stavu optimalizačnı́ho procesu. Mým cı́lem je vytvořit takový adaptačnı́
+mechanismus, který umožnı́ efektivněji hledat splňujı́cı́ ohodnocenı́ i bez pomoci vah.
+Navrhuji mechanismus realizovat tak, že bude zvýšena pravděpodobnost mutace
+těm proměnným, které se vyskytujı́ v nesplněných klauzulı́ch. Navýšenı́ bude probı́hat
+zadanou multiplikativnı́ konstantou γ.
+Jelikož γ závisı́ na pravděpodobnosti mutace, budu optimálnı́ hodnotu hledat až
+později souběžně s ostatnı́mi hodnotami. Nynı́ jsem pouze na několika náhodně vybraných přı́kladech objevil pro výchozı́ pravděpodobnost mutace 7 % vhodnou hodnotu
+γ = 5. Výsledky pro různé hodnoty ρ jsou v Tabulce 3.
+ρ
+0,0
+0,1
+0,2
+0,3
+0,4
+0,5
+
+wuf50-218R-M
+% přı́pustných
+errr
+43
+0,088
+92
+0,002
+70
+2 · 10−4
+43
+0
+37
+0
+27
+0
+
+wuf50-218R-Q
+% přı́pustných errr
+43
+0,48
+1
+0
+0
+–
+0
+–
+0
+–
+0
+–
+
+Tabulka 3: Výsledky s adaptačnı́m mechanismem a γ = 5 pro různé hodnoty ρ.
+Můžeme pozorovat drobné zlepšenı́ oproti předchozı́ tabulce, avšak stále pro zavádějı́cı́ datovou sadu nenı́ dosaženo velké přı́pustnosti nalezených řešenı́.
+Zkusı́m adaptačnı́ mechanismus upravit. Moje myšlenka je zvýšit pravděpodobnost
+mutace proměnným, které se vyskytujı́ ve vı́ce nesplněných klauzulı́ch, ve většı́ mı́ře
+než těm, které se vyskytujı́ v méně nesplněných klauzulı́ch. Proto nově navrhuji počı́tat
+upravenou pravděpodobnost mutace pro proměnné vyskytujı́cı́ se v nesplněných klauzulı́ch jako
+p̃m (Xi,j ) := γpm (Xi,j )
+
+# výskytů v nesplněných klauzulı́ch
+.
+max # výskytů přes všechny proměnné
+5
+
+(3)
+
+Opět jsem našel výchozı́ smysluplnou hodnotu γ = 10, kterou budu později ladit.
+Pro tuto hodnou můžeme vidět výsledky pro různá ρ (nynı́ jen pouze do 0,2) v Tabulce 4.
+ρ
+0,0
+0,1
+0,2
+
+wuf50-218R-M
+% přı́pustných
+errr
+49
+0,1
+94
+0,003
+77
+3 · 10−4
+
+wuf50-218R-Q
+% přı́pustných errr
+49
+0,46
+1
+0
+0
+–
+
+Tabulka 4: Výsledky s vylepšeným adaptačnı́m mechanismem a γ = 10 pro různé
+hodnoty ρ.
+Došlo opět k mı́rnému zlepšenı́. Nynı́ již dosahujeme 94 % přı́pustných řešenı́ na
+návodné sadě. Na zavádějı́cı́ sadě dosahujeme již 49 % přı́pustných řešenı́, což je pokrok
+oproti původnı́m 25 %, avšak pořád se jedná pouze o čistý SAT, nebot’ pro ρ = 0
+nebereme v potaz váhy. Navı́c těchto dvou optim dosahujeme pro jiné ρ.
+Nasadı́m tedy dalšı́ adaptačnı́ mechanismus, který má za úkol najı́t vhodné ρ tak,
+aby došlo alespoň ke splněnı́ formule. Pozorujeme totiž, že čı́m vyššı́ je ρ, tı́m přesnějšı́
+řešenı́ dostáváme, avšak máme méně přı́pustných. Myšlenka je začı́t počátečnı́m ρ a při
+neúspěšném pokusu nalezenı́ splňujı́cı́ho ohodnocenı́ ρ snı́žit a obnovit trpělivost.
+Toto snižovánı́ kontroluji parametrem, který udává maximálnı́ počet resetů. Vždy se
+od původnı́ hodnoty ρ odečte takový krok, aby při dosaženı́ maximálnı́ho počtu resetů
+bylo ρ = 0. Je nutno poznamenat, že se nejedná o úplný reset, nýbrž o reset trpělivosti
+a přepočtenı́ fitness. Úplný reset by zahodil informaci o vahách.
+V Tabulce 5 můžeme vidět výsledky s použitı́m tohoto nového adaptačnı́ho mechanismu pro degradaci ρ s maximálně 10 resety pro různé počátečnı́ hodnoty ρ. Pozorujeme dalšı́ zlepšenı́. Zejména pro počátečnı́ ρ = 0,3 bylo dosaženo na návodné sadě 98 %
+přı́pustných řešenı́ a velice malé relativnı́ chyby. Pro zavádějı́cı́ sadu s touto hodnotou
+bylo nalezeno 19 % přı́pustných řešenı́, což je zlepšenı́ oproti původnı́m 0, avšak chyba
+je stále velká, ač je nižšı́ než nejlepšı́ doposud dosažená pro tuto sadu.
+ρ
+0,0
+0,1
+0,2
+0,3
+0,4
+
+wuf50-218R-M
+% přı́pustných
+errr
+49
+0,1
+98
+0,004
+98
+0,001
+98
+7 · 10−4
+96
+0,002
+
+wuf50-218R-Q
+% přı́pustných errr
+49
+0,46
+13
+0,24
+16
+0,27
+19
+0,37
+17
+0,38
+
+Tabulka 5: Výsledky použitı́ adaptačnı́ho mechanismu pro degradaci ρ s maximálně 10
+resety pro různé počátečnı́ hodnoty.
+Je však nutné podotknout, že zejména pro zavádějı́cı́ sadu výpočet již trval velmi
+dlouho oproti původnı́ verzi heuristiky. To zejména proto, že při nenalezenı́ přı́pustného
+řešenı́ bylo potřeba vykonat 10 resetů, výpočet se tedy mohl až 10krát prodloužit. Pro
+6
+
+γ = 0,3 a sadu wuf50-218R-Q bylo potřeba k dokončenı́ výpočtu průměrně 491 generacı́. Počet generacı́ je jednotka nezávislá na platformě, která při konstantnı́ velikosti
+populace odhaduje skutečný výpočetnı́ čas optimalizace. Pro srovnánı́, při prvotnı́m
+nastavenı́ bez adaptačnı́ch mechanismů bylo pro nalezenı́ výsledku potřeba průměrně
+okolo 60 generacı́.
+
+3.3
+
+Výběr strategie křı́ženı́
+
+Dále je potřeba zhodnotit, která ze strategiı́ křı́ženı́ je pro náš problém nejvhodnějšı́.
+Vzhledem k tomu, že tento výběr je spı́še závislý na povaze problému než na ostatnı́ch
+parametrech heuristiky, provedu výběr nynı́ a ostatnı́ parametry přizpůsobı́m tomuto
+výběru.
+V heuristice jsem implementoval tři strategie křı́ženı́: uniformnı́, jednobodové a
+dvoubodové. V Tabulce 6 můžeme vidět, že všechny tři strategie dávajı́ podobně dobré
+výsledky a dvoubodové křı́ženı́ dává výsledky nejlepšı́. Proto od ted’ budu uvažovat
+pouze křı́ženı́ dvoubodové.
+křı́ženı́
+% přı́pustných
+jednobodové
+97
+dvoubodové
+98
+uniformnı́
+97
+
+errr
+7 · 10−4
+7 · 10−4
+0,001
+
+Tabulka 6: Výsledky pro různé strategie křı́ženı́ na datové sadě wuf50-218R-M.
+Také je důležité podotknout, že nynı́ již provádı́m experimenty pouze na sadě wuf50218R-M, která je nezavádějı́cı́. To proto, že pro zavádějı́cı́ sadu je nutné najı́t balanc
+mezi hledánı́m splňujı́cı́ho řešenı́ a řešenı́ maximalizujı́cı́ho váhy. Tento problém jsem
+řešil parametrem ρ a adaptačnı́mi mechanismy v předchozı́ch částech white box fáze.
+
+3.4
+
+Nastavenı́ numerických parametrů
+
+Nynı́ se pokusı́m nastavit numerické parametry tak, aby heuristika dosahovala co nejlepšı́ch výsledků. Zejména budu ladit tyto následujı́cı́ parametry v následujı́cı́ch mezı́ch.
+• Velikost turnaje: Řı́dı́ selekčnı́ tlak, tedy v důsledku balancuje diverzifikaci a
+intenzifikaci. Budu hledat hodnoty v mezı́ch 5 až 50, což je 2,5 % až 25 % populace.
+• Počet elit: Počet nejlepšı́ch jedinců zachovaných do dalšı́ generace. Čı́m vyššı́,
+tı́m vyššı́ intenzifikace. Hlavnı́ účel je zachovánı́ nejlepšı́ch jedinců v průběhu
+hledánı́. Proto hledám počet v mezı́ch 1 až 10.
+• Pravděpodobnost mutace: Určuje základnı́ pravděpodobnost mutace, tedy
+pravděpodobnost mutace pro proměnnou, která se nenacházı́ v žádné z nesplněných klauzulı́. Proto jeji hodnotu hledám v nižšı́ch mezı́ch od 0,5 % do 10 %.
+• γ: Zejména tento parametr je nutný ladit souběžně s pravděpodobnostı́ mutace, nebot’ se navzájem silně ovlivňujı́. Proměnná vystupujı́cı́ v největšı́m počtu
+nesplněných klauzulı́ bude mı́t právě hodnotu pravděpodobnosti mutace vynásobenou hodnotou γ. Dle tohoto faktu hledám honotu γ v mezı́ch od 10 do 100.
+7
+
+Ladı́m právě tyto parametry, protože se navzájem ovlivňujı́. Proto je třeba ladit je
+najednou, aby byla nalezena jejich co nejlepšı́ společná hodnota. Parametr velikosti populace zde neladı́m, protože přı́liš velká populace řešenı́ neuškodı́, pouze zvýšı́ výpočetnı́
+čas. Dále zde neladı́m trpělivost, která také pouze ovlivňuje výpočetnı́ čas, pokud je
+nastavena přı́liš vysoko. V závěrečné části white box fáze prozkoumáme, zda je možné
+tyto parametry snı́žit ve prospěch kratšı́ho výpočetnı́ho času.
+K optimalizaci numerických parametrů využiji techniku Bayesovské optimalizace [6].
+To je technika vhodná k optimalizaci výpočetně náročných funkcı́, jako je v našem
+přı́padě vyhodnocenı́ heuristiky na celé datové sadě. Mı́sto nahodilého zkoušenı́ různých
+kombinacı́ hodnot, jako je tomu u faktorového návrhu, Bayesovská optimalizace použı́vá
+statistický model k aproximaci optimalizované funkce a dı́ky tomu dokáže zkoušet
+důmyslné kombinace hodnot parametrů. Pro řı́zenı́ Bayesovské optimalizace využiji
+nástroj Optuna [7] pro jazyk python.
+Aby byla Bayesovská optimalizace proveditelná, je nutné určit optimalizačnı́ kritérium. Mou prioritou je v prvé řadě, aby řešenı́ bylo přı́pustné, a až poté, aby jeho
+hodnota (součet vah aktivnı́ch proměnných) byla co nejblı́že hodnotě referenčnı́. Proto
+zkonstruuji optimalizačnı́ kritérium pro maximalizaci jako
+f (H) := 100 · poměr přı́pustných řešenı́ + errr ,
+
+(4)
+
+kde H udává sadu hodnot parametrů. Protože je errr počı́táno pouze pro přı́pustná
+řešenı́, bude tato hodnota vždy mezi 0 a 1, tedy v rozmezı́ jednoho procentnı́ho bodu.
+V Tabulce 7 můžeme vidět hodnoty parametrů nalezených Bayesovskou optimalizacı́. Tyto parametry umožňujı́ heuristice nalézt na sadě wuf50-218R-M 99 % přı́pustných řešenı́ s jejich průměrnou relativnı́ chybou 3 · 10−4 .
+parametr
+velikost turnaje
+počet elit
+pravděpodobnost mutace
+γ
+
+hodnota
+25
+1
+4,5 %
+25
+
+Tabulka 7: Nejlepšı́ nalezené hodnoty numerických parametrů
+
+3.5
+
+Nastavenı́ parametrů ovlivňujı́cı́ch čas výpočtu
+
+Poslednı́ experiment white box fáze je ověřenı́, zda snı́ženı́m některých parametrů
+ovlivňujı́cı́ch čas výpočtu nedojde k zachovánı́ stejně dobrých výsledků heuristiky.
+Konkrétně se jedná o parametry velikost populace a trpělivost. Hodnoty nezvyšuji,
+protože jsou již na hornı́ hranici snesitelnosti výpočetnı́ho času.
+Na Obrázku 1 můžeme vidět relativnı́ chybu v závislosti na velikosti populace. Pozorujeme, že chyba je nejnižšı́ pro nynějšı́ch 200 jedinců v populaci. Na Obrázku 2
+můžeme vidět poměr přı́pustných řešenı́ v závislosti na velikosti populace. Opět nejlepšı́ch výsledků dosahuje nynějšı́ nejpočetnějšı́ populace a populace o 190 jedincı́ch,
+která má ale o něco horšı́ relativnı́ chybu. Proto velikost populace nebudu snižovat.
+Na Obrázku 3 můžeme vidět relativnı́ chybu v závislosti na trpělivosti. Pozorujeme,
+že chyba je nejnižšı́ pro aktuálně nastavených 30 generacı́ trpělivosti. Na Obrázku 4
+8
+
+0.0016
+0.0014
+
+errr
+
+0.0012
+0.0010
+0.0008
+0.0006
+0.0004
+100
+
+110
+
+120
+
+130
+
+140
+150
+160
+velikost populace
+
+170
+
+180
+
+190
+
+200
+
+Obrázek 1: Relativnı́ chyba v závislosti na velikosti populace (interpolováno pro
+přehlednost).
+
+poměr přı́pustných řešenı́
+
+0.990
+0.985
+0.980
+0.975
+0.970
+0.965
+0.960
+100
+
+110
+
+120
+
+130
+
+140
+150
+160
+velikost populace
+
+170
+
+180
+
+190
+
+200
+
+Obrázek 2: Poměr přı́pustných řešenı́ v závislosti na velikosti populace (interpolováno
+pro přehlednost).
+
+9
+
+můžeme vidět poměr přı́pustných řešenı́ v závislosti na trpělivosti. Zde většina hodnot
+trpělivosti dosahuje nejvyššı́ho počtu přı́pustných řešenı́. Trpělivost však snižovat nebudeme, protože aktuálnı́ relativnı́ chyba je přibližně třikrát nižšı́ než relativnı́ chyba
+druhé nejlepšı́ zkoušené hodnoty trpělivosti, ač je tato druhá hodnota trpělivosti dvakrát
+nižšı́.
+0.0025
+
+errr
+
+0.0020
+0.0015
+0.0010
+0.0005
+5
+
+10
+
+15
+
+20
+
+25
+
+30
+
+trpělivost
+
+Obrázek 3: Relativnı́ chyba v závislosti na trpělivosti (interpolováno pro přehlednost).
+
+4
+
+Black box fáze
+
+Druhou fázı́ nasazenı́ heuristiky je black box fáze. Účelem této fáze je experimentálně vyhodnotit výkonnost a robustnost heuristiky na škále různých instancı́ problému MWSAT.
+Na rozdı́l od white box fáze, kde byl kladen důraz na detailnı́ analýzu parametrů a
+adaptačnı́ch mechanismů, se black box fáze zaměřuje na celkové zhodnocenı́ heuristiky
+bez dalšı́ch zásahů do jejı́ho nastavenı́.
+V této fázi je heuristika nasazena na sady instancı́ různých velikostı́ a obtı́žnostı́,
+které odpovı́dajı́ požadavkům zadánı́. Experiment je navržen tak, aby ověřil schopnost
+algoritmu adaptovat se na charakteristiky jednotlivých instancı́ (zejména velikost instance a rozloženı́ vah) a poskytovat konzistentnı́ výsledky v celém rozsahu testovaných
+charakteristik.
+Hlavnı́m cı́lem experimentu je odpovědět na následujı́cı́ otázky.
+• Jaká je úspěšnost heuristiky při řešenı́ instancı́ různé velikosti a obtı́žnosti?
+• Jak robustnı́ je heuristika vůči změnám v charakteristikách instancı́?
+• Jaké jsou časové nároky algoritmu při řešenı́ malých i velkých instancı́?
+
+10
+
+poměr přı́pustných řešenı́
+
+0.990
+
+0.985
+
+0.980
+
+0.975
+
+0.970
+5
+
+10
+
+15
+
+20
+
+25
+
+30
+
+trpělivost
+
+Obrázek 4: Poměr přı́pustných řešenı́ v závislosti na trpělivosti (interpolováno pro
+přehlednost).
+
+4.1
+
+Metody
+
+Tato sekce popisuje metodologii použitou při ověřovánı́ schopnostı́ heuristiky řešit
+problém MWSAT. Zaměřuje se na specifikaci vstupnı́ch dat, implementaci a nastavenı́
+heuristiky použité pro experiment, a také na uspořádánı́ experimentu. Cı́lem je poskytnout jasný přehled o postupu řešenı́, který umožňuje reprodukovatelnost výsledků a
+jejich následnou interpretaci.
+4.1.1
+
+Vstupnı́ data
+
+Pro experiment jsem využil datové sady, které vznikly dogenerovánı́m vah k původnı́m
+SATLIB instancı́m [4]. Z každé datové sady původnı́ch SATLIB instancı́ byly vytvořeny
+4 různé datové sady lišı́cı́ se nastavenı́m vah. Jsou označeny pı́smeny M, N, Q, R s
+následujı́cı́m významem:
+• M: Váhy by měly podporovat nalezenı́ řešenı́.
+• N: Heuristika by měla řešit instance stejně snadně jako v sadě M.
+• Q: Váhy vytvářejı́ zavádějı́cı́ úlohu.
+• R: Heuristika by měla řešit instance stejně snadně jako v sadě Q.
+V Tabulce 8 můžeme vidět počty proměnných, klauzulı́ a poměr klauzulı́ ku proměnným (ratCtV ) v instancı́ch použitých datových sad, ze kterých byly odvozeny varianty M, N, Q a R.
+Původnı́ SAT instance (nevážené) ve všech datových sadách považujeme za těžké
+ve smyslu Selmanova kritéria, nebot’ se nacházejı́ v oblasti fázového přechodu. To jsou
+takové instance, které majı́ poměr klauzulı́ ku proměnným přibližně 4,3 [5].
+
+11
+
+datová sada
+wuf20-91
+wuf50-218
+wuf75-325
+wuf100-430
+
+proměnných klauzulı́ ratCtV
+20
+91
+4,55
+50
+218
+4,36
+75
+325
+4,33
+100
+430
+4,3
+
+Tabulka 8: Počet proměnných, klauzulı́ a jejich poměr v instancı́ch použitých datových
+sad.
+K datovým sadám o maximálně 75 proměnných byly nalezeny optimálnı́ hodnoty
+součtu vah aktivnı́ch proměnných [4]. Pro sady založené na wuf75-325 byla pro každou
+variantu nalezena optimálnı́ hodnota pouze pro 100 instancı́. Proto pro tyto instance
+můžeme vyhodnotit relativnı́ chybu oproti referenčnı́mu optimálnı́mu řešenı́.
+Abych byl schopen heuristiku vyhodnotit opakovaně na všech datových sadách ve
+snesitelném výpočetnı́m čase (v řádu jednotek hodin na nı́zkovýkonném stroji), vybral
+jsem z každé datové sady 100 instancı́ z původnı́ch 1000 pomocı́ metody random.choice
+[8] z knihovny numpy s použitı́m hodnoty 0 pro seed pseudonáhodného generátoru.
+4.1.2
+
+Implementace a nastavenı́ heuristiky
+
+Heuristikou, kterou vyhodnocuji, je genetický algoritmus implementovaný v jazyce C++.
+K základnı́ implementaci genetického algoritmu jsou přidány adaptačnı́ mechanismy
+zajišt’ujı́cı́ přizpůsobenı́ heuristiky na různé charakteristiky vstupnı́ch instancı́. Heuristika je nastavena následovně.
+• Inicializace: Populace je inicializována náhodnými jedinci, jejichž chromozomy,
+představovány binárnı́mi vektory, jsou inicializovány rovnoměrně náhodně.
+• Velikost populace: Velikost populace je nastavena pevně na 200 jedinců. Mezi
+generacemi se velikost populace neměnı́.
+• Selekce: Je použita turnajová selekce s velikostı́ turnaje 25 jedinců.
+• Elitismus: Je použit elitismus s výběrem jednoho elitnı́ho jedince do dalšı́ generace.
+• Křı́ženı́: Je použito dvoubodové křı́ženı́ s úplnou náhradou původnı́ generace.
+• Mutace: Hodnota každé proměnné každého jedince je změněna s pravděpodobnostı́ 4,5 %. Pokud se však jedná o proměnnou vystupujı́cı́ v nějaké nesplněné
+klauzuli, je tato pravděpodobnost vynásobena hodnotou γ = 25 a poměrem počtu
+nesplněných klauzulı́, ve kterých proměnná vystupuje, ku největšı́mu počtu nesplněných klauzulı́, kde vystupuje nějaká (vždy stejná) z proměnných.
+• Výpočet fitness: Fitness se počı́tá podle vzorce 1, kde parametr ρ je na počátku
+nastaven na hodnotu 0,3 a poté se adaptivně snižuje o krok 0,03 až na hodnotu
+0, pokud po dobu 30 generacı́ nedošlo ke zlepšenı́ a stále nenı́ nalezeno přı́pustné
+řešenı́.
+
+12
+
+• Zastavujı́cı́ kritérium: Výpočet se zastavı́, pokud nastane jedna z následujı́cı́ch
+situacı́.
+– Je dosaženo 10 000 generacı́.
+– Populace obsahuje pouze jedince s totožnou fitness.
+– Po dobu 30 generacı́ nedošlo ke zlepšenı́ fitness a je nalezeno přı́pustné řešenı́.
+– Po dobu 30 generacı́ nedošlo ke zlepšenı́ fitness a hodnota ρ je nulová.
+• Řı́zenı́ náhodnosti: Aby byl výstup heuristiky deterministický, přestože výpočet
+heuristiky záležı́ na náhodných volbách, je zaveden parametr seed. Při stejné hodnotě seed je výstup pro stejnou instanci vždy identický. To je nutné pro opakovatelnost experimentů vykonaných na heuristice.
+4.1.3
+
+Uspořádánı́ experimentu
+
+Experiment jsem provedl spuštěnı́m heuristiky na každé vybrané instanci z každé datové sady 10krát s různou hodnotou parametru seed. Opakovaným spuštěnı́m na jedné
+instanci se částečně eliminuje vliv náhody při odhadu statistik výstupnı́ch metrik.
+Střednı́ hodnotu výstupnı́ch metrik odhadujeme výběrovým průměrem, obdobně
+rozptyl odhadujeme výběrovým rozptylem. Dle zákona velkých čı́sel [9] tyto výběrové
+statistiky s rostoucı́m počtem pozorovánı́ konvergujı́ ke statistikám skutečným. To znamená, že čı́m vı́ce opakovánı́, tı́m lepšı́ odhady dostaneme. V mém přı́padě si však můžu
+dovolit pouze 10 opakovánı́ z důvodu vysoké výpočetnı́ náročnosti.
+Aby byl experiment opakovatelný, prvnı́ spuštěnı́ heuristiky na instanci provádı́m s
+hodnotou seed 0 a poté pro každé opakovánı́ tuto hodnotu zvyšuji o 1.
+4.1.4
+
+Výstup experimentu
+
+Výstupem experimentu byly 3 následujı́cı́ metriky vypočtené na každé datové sadě
+(pokud bylo možné je na instancı́ch datové sady vyhodnotit).
+• Poměr přı́pustných řešenı́: Tato metrika udává, kolik procent z řešenı́ vrácených heuristikou bylo přı́pustných, tedy splňujı́cı́ch formuli zadanou instancı́.
+Cı́lem je, aby tento poměr byl co nejblı́že 100 % (přı́pad, kdy pro všechny instance
+bylo nalezeno přı́pustné řešenı́). Heuristika byla však nastavena tak, aby balancovala nı́zkou chybu řešenı́ a tento poměr. Neočekávám tedy, že bude tento poměr
+blı́zký 100 % pro sady se zavádějı́cı́mi vahami a sady s velkými instancemi.
+• Relativnı́ chyba řešenı́: Tato metrika je počı́tána jako průměr relativnı́ chyby
+pro všechny instance. Tı́m se zmı́rnı́ vliv náhodnosti napřı́č instancemi v sadě.
+Relativnı́ chyba pro jednu instanci je počı́tána jako průměr přes všechna spuštěnı́
+s různou hodnotou seedu. Tato metrika je počı́tána pouze pro sady, kde je uvedena
+skutečná optimálnı́ hodnota, tedy pro sady o 75 a méně proměnných. Také je
+relativnı́ chyba počı́tána pouze, pokud heuristika našla přı́pustné řešenı́. Cı́lem je,
+aby tato metrika dosahovala minimálnı́ch hodnot (blı́zkých 0).
+• Počet generacı́: Tato metrika udává jistý odhad výpočetnı́ náročnosti pro instanci. Čı́m vı́ce generacı́ proběhlo, tı́m déle hledánı́ řešenı́ trvalo. Jedná se o
+13
+
+metriku nezávislou na platformě, na rozdı́l od napřı́klad časové délky výpočtu.
+Při vynásobenı́ počtu generacı́ počtem proměnných bychom měli zı́skat přibližně
+lineárnı́ závislost na skutečném výpočetnı́m čase. Cı́lem je, aby tento počet potřebných generacı́ pro nalezenı́ řešenı́ byl co nejnižšı́.
+
+4.2
+
+Výsledky
+
+V Tabulce 9 můžeme vidět výstup experimentu, tedy výsledné hodnoty metrik napřı́č
+datovými sadami. Pro každou datovou sadu je tedy uvedeno, kolik přı́pustných řešenı́
+heuristika vrátila, jaká byla jejich relativnı́ chyba a kolik generacı́ bylo potřeba k zı́skánı́
+výsledku. Výraz r±s značı́ průměr r a směrodatnou odchylku s. Jelikož pro datové sady
+se 100 proměnnými nejsou k dispozici referenčnı́ hodnoty, relativnı́ chybu neuvádı́m.
+datová sada
+wuf20-91-M
+wuf20-91-N
+wuf20-91-Q
+wuf20-91-R
+wuf50-218-M
+wuf50-218-N
+wuf50-218-Q
+wuf50-218-R
+wuf75-325-M
+wuf75-325-N
+wuf75-325-Q
+wuf75-325-R
+wuf100-430-M
+wuf100-430-N
+wuf100-430-Q
+wuf100-430-R
+
+% přı́pustných
+100
+100
+80,9
+82,1
+99,5
+99,4
+22,2
+21,6
+93,9
+95,5
+7,2
+8
+72,3
+73
+3,4
+3,1
+
+relativnı́ chyba
+generacı́
+8 · 10−4 ± 0,004
+74,4 ± 66,3
+−4
+9 · 10 ± 0,005
+74,7 ± 66,3
+0,235 ± 0,243
+366,6 ± 43,4
+0,227 ± 0,232
+367 ± 42
+−4
+5 · 10 ± 0,002
+116 ± 88,2
+−4
+8 · 10 ± 0,003
+115,6 ± 87,1
+0,366 ± 0,254
+475 ± 22,6
+0,351 ± 0,196
+475,2 ± 21,6
+0,001 ± 0,003
+182,5 ± 115,1
+0,003 ± 0,01
+178,4 ± 115,7
+0,394 ± 0,2
+497,3 ± 16,8
+0,396 ± 0,226
+498,9 ± 17,6
+–
+324,9 ± 99
+–
+322,5 ± 100,9
+–
+503,7 ± 17,6
+–
+502,6 ± 15,1
+
+Tabulka 9: Výsledné hodnoty metrik napřı́č datovými sadami.
+Na Obrázku 5 můžeme vidět vizualizaci poměru přı́pustných řešenı́ nalezených heuristikou napřı́č datovými sadami. Na Obrázku 6 můžeme vidět vizualizaci průměrných
+relativnı́ch chyb přı́pustných řešenı́ nalezených heuristikou napřı́č datovými sadami.
+A na Obrázku 7 můžeme vidět vizualizaci průměrného počtu generacı́ potřebných k
+nalezenı́ řešenı́ heuristikou napřı́č datovými sadami.
+
+4.3
+
+Diskuze
+
+Výsledky experimentu dávajı́ najevo, že v přı́padě instancı́ s vahami navádějı́cı́mi k
+řešenı́ dokáže heuristika nalézt přı́pustné řešenı́ ve většině přı́padů, v přı́padě menšı́ho
+počtu proměnných dokonce skoro ve všech. Pro datové sady s až 75 proměnnými totiž
+14
+
+100.0 100.0
+
+% přı́pustných řešenı́
+
+100
+
+99.5
+
+99.4
+
+zavádějı́cı́ sada (Q, R)
+
+82.1
+
+80.9
+
+80
+
+navádějı́cı́ sada (M, N)
+
+95.5
+
+93.9
+
+73.0
+
+72.3
+
+60
+40
+22.2
+
+20
+
+21.6
+8.0
+
+7.2
+
+3.4
+
+3.1
+
+w
+
+w
+
+uf
+50
+
+-2
+
+18
+-M
+uf
+50
+-2
+18
+w
+-N
+uf
+50
+-2
+18
+w
+-Q
+uf
+50
+-2
+18
+w
+-R
+uf
+75
+-3
+25
+w
+-M
+uf
+75
+-3
+25
+w
+-N
+uf
+75
+-3
+25
+w
+-Q
+uf
+75
+-3
+25
+w
+uf
+-R
+10
+043
+w
+0uf
+M
+10
+04
+30
+w
+uf
+-N
+10
+043
+w
+0uf
+Q
+10
+043
+0R
+
+-R
+91
+
+-Q
+w
+
+uf
+2
+
+0-
+
+91
+
+1w
+
+uf
+2
+
+0-
+
+-9
+
+uf
+20
+
+w
+
+w
+
+uf
+20
+
+-9
+1-
+
+M
+
+N
+
+0
+
+datová sada
+
+Obrázek 5: Poměr přı́pustných řešenı́ napřı́č datovými sadami.
+
+navádějı́cı́ sada (M, N)
+
+0.3960
+
+0.3940
+
+zavádějı́cı́ sada (Q, R)
+
+0.3660
+
+0.3510
+
+0.3
+0.2350
+
+0.2270
+
+0.2
+0.1
+
+-R
+
+w
+
+uf
+
+75
+
+5-
+
+-3
+
+32
+
+25
+
+5-
+
+Q
+
+-N
+uf
+7
+w
+
+uf
+75
+w
+
+-3
+
+-3
+
+25
+
+25
+
+-M
+
+-R
+uf
+75
+w
+
+50
+uf
+w
+
+uf
+5
+
+0-
+
+-2
+
+21
+
+18
+
+8-
+
+Q
+
+-N
+-2
+uf
+50
+
+w
+
+w
+
+uf
+50
+
+-2
+
+18
+
+18
+
+-M
+
+R
+
+w
+
+uf
+20
+
+91
+w
+
+uf
+2
+
+0-
+
+-9
+uf
+20
+w
+
+-9
+1-
+
+-Q
+
+N
+1-
+
+M
+1-9
+uf
+20
+
+0.0030
+
+0.0010
+
+0.0008
+
+0.0005
+
+w
+
+0.0009
+
+0.0008
+
+0.0
+w
+
+průměrná relativnı́ chyba
+
+0.4
+
+datová sada
+
+Obrázek 6: Průměrná relativnı́ chyba napřı́č datovými sadami.
+
+15
+
+600
+průměrný počet generacı́
+
+navádějı́cı́ sada (M, N)
+
+500
+
+zavádějı́cı́ sada (Q, R)
+
+400
+
+366.6 367.0
+
+503.7 502.6
+
+497.3 498.9
+
+475.0 475.2
+
+324.9 322.5
+
+300
+200
+
+182.5 178.4
+116.0 115.6
+
+100
+
+74.7
+
+74.4
+
+-2
+
+18
+w
+-N
+uf
+50
+-2
+18
+w
+-Q
+uf
+50
+-2
+18
+w
+-R
+uf
+75
+-3
+25
+w
+-M
+uf
+75
+-3
+25
+w
+-N
+uf
+75
+-3
+25
+w
+-Q
+uf
+75
+-3
+25
+w
+uf
+-R
+10
+043
+w
+0uf
+M
+10
+04
+30
+w
+uf
+-N
+10
+043
+w
+0uf
+Q
+10
+043
+0R
+
+w
+
+uf
+
+50
+
+-2
+
+18
+
+-M
+
+1R
+w
+
+uf
+
+50
+
+Q
+1-
+
+w
+uf
+
+-9
+20
+uf
+
+w
+
+20
+-9
+
+1-9
+20
+
+uf
+w
+
+w
+
+uf
+
+20
+
+-9
+
+1-
+
+M
+
+N
+
+0
+
+datová sada
+
+Obrázek 7: Průměrný počet generacı́ napřı́č datovými sadami.
+heuristika našla přı́pustné řešenı́ pro vı́ce než 93,9 % instancı́. Pro tyto navádějı́cı́ instance také heuristika nacházı́ řešenı́ s velice nı́zkou relativnı́ chybou, a to konzistentně
+napřı́č instancemi, nebot’ je směrodatná odchylka také nı́zká.
+V přı́padě instancı́ s vahami zavádějı́cı́mi pro nalezenı́ řešenı́ již má heuristika
+problémy. Pouze pro datové sady s 20 proměnnými dokázala heuristika nalézt přı́pustné
+řešenı́ pro vı́ce než 80 % instancı́. Jinak heuristika nenašla přı́pustné řešenı́ ani pro
+čtvrtinu instancı́. Je však nutné podotknout, že samotná úloha nalezenı́ přı́pustného
+řešenı́ (tedy SAT) je NP-úplný problém. Navı́c je tento problém sabotován zavádějı́cı́mi
+vahami.
+Relativnı́ chyba je u přı́pustných řešenı́ zavádějı́cı́ch instancı́ vysoká s vysokou
+směrodatnou odchylkou. To je způsobeno tı́m, jak funguje adaptačnı́ mechanismus
+snižujı́cı́ parametr ρ ve výpočtu fitness. Pokud se ρ snı́žı́ až na nulu, stane se z problému
+obyčejný SAT, protože váhy již ve fitness nefigurujı́. V tom přı́padě má heuristika většı́
+šanci nalezenı́ přı́pustného řešenı́, nebot’ nenı́ vahami sabotována. Takové řešenı́ ale
+nejspı́še nebude optimálnı́, protože se neřı́dı́ vahami.
+Můžeme pozorovat snižujı́cı́ se výkonnost heuristiky se zvyšujı́cı́ se velikostı́ instance,
+a to jak v přı́padě počtu nalezených přı́pustných řešenı́, tak v přı́padě relativnı́ chyby.
+To platı́ pro všechny varianty datových sad. To je nejspı́še způsobeno tı́m, že čı́m většı́
+je instance, tı́m většı́ populaci vyžaduje. Já jsem se však z důvodu výpočetnı́ náročnosti
+omezil pouze na populaci velikosti 200.
+Také si můžeme všimnout, že v přı́padě dvojic datových sad M, N a Q, R dosahujeme velice podobných výsledků. Protože tyto datové sady jsou vytvořeny tak, aby na
+nich heuristika dosahovala podobných výsledků, je tento výsledek očekávatelný a pouze
+nevyvracı́ správnou funkčnost heuristiky.
+Počty generacı́ potřebných k nalezenı́ řešenı́ (a tedy výpočetnı́ náročnost) rostou
+s velikostı́ instance. To znamená, že se heuristika dokáže přizpůsobit na obtı́žnost instance a pro lehčı́ instance nepočı́tá řešenı́ přı́liš zbytečně dlouho. Navı́c pro zavádějı́cı́
+instance je průměrný počet generacı́ výrazně vyššı́ s nižšı́ směrodatnou odchylkou. To je
+16
+
+opět způsobeno adaptačnı́m mechanismem, kdy se pro většinu těchto instancı́ ρ snižuje
+desetkrát až na 0.
+
+5
+
+Závěr
+
+Genetický algoritmus implementovaný v této práci pro řešenı́ problému maximálnı́
+vážené splnitelnosti booleovské formule (MWSAT) prokázal svou efektivitu zejména
+na instancı́ch s navádějı́cı́mi vahami. Na těchto instancı́ch dosáhla heuristika vysokého
+poměru přı́pustných řešenı́ a nı́zké relativnı́ chyby, což dokazuje jejı́ schopnost nalézt
+kvalitnı́ řešenı́ i při různých velikostech instance.
+Pro zavádějı́cı́ instance však algoritmus narazil na limity, přičemž nalezenı́ přı́pustného řešenı́ bylo výrazně obtı́žnějšı́. To ukazuje na inherentnı́ složitost problému
+SAT v kombinaci s váhami, které sabotujı́ optimalizačnı́ proces. Adaptačnı́ mechanismy,
+jako je dynamické snižovánı́ parametru ρ, umožnily částečné zlepšenı́ výsledků, avšak
+za cenu vyššı́ výpočetnı́ náročnosti.
+Výsledky experimentů potvrzujı́, že genetický algoritmus je vhodný pro řešenı́ problému MWSAT na menšı́ch instancı́ch a instancı́ch s navádějı́cı́mi vahami. Pro většı́
+a zavádějı́cı́ instance je však třeba zvážit dalšı́ vylepšenı́, napřı́klad zvýšenı́ velikosti
+populace nebo implementaci pokročilejšı́ch adaptačnı́ch mechanismů.
+
+Reference
+[1] Czech Technical University in Prague, “Splnitelnost Booleeovy formule • NI-KOP
+• FIT ČVUT Course Pages,” 2025, accessed: 2025-01-14. [Online]. Available:
+https://courses.fit.cvut.cz/NI-KOP/problems/sat.html
+[2] ——, “Řešenı́ problému max. vážené splnitelnosti booleovské formule (MWSAT)
+pokročilou iterativnı́ metodou • NI-KOP • FIT ČVUT Course Pages,” 2025,
+accessed: 2025-01-14. [Online]. Available: https://courses.fit.cvut.cz/NI-KOP/
+homeworks/files/task2.html
+[3] J. Schmidt, “SIMULOVANÁ EVOLUCE I.” 2023, accessed: 2025-01-14. [Online]. Available: https://courses.fit.cvut.cz/NI-KOP/lectures/files/2023/KOP09%
+20Simulovan%C3%A1%20evoluce%20I.pdf
+[4] Czech Technical University in Prague, “Data a programy • NI-KOP •
+FIT ČVUT Course Pages,” 2025, accessed: 2025-01-15. [Online]. Available:
+https://courses.fit.cvut.cz/NI-KOP/lectures/index.html
+[5] J. Schmidt, “Experimentálnı́ hodnocenı́ algoritmů,” https://courses.fit.cvut.cz/
+NI-KOP/lectures/files/2024/KOP02%20Experiment.pdf, 2024.
+[6] R. Garnett, a brief history of bayesian optimization. Cambridge University Press,
+2023, p. 287–294.
+[7] T. Akiba, S. Sano, T. Yanase, T. Ohta, and M. Koyama, “Optuna: A next-generation
+hyperparameter optimization framework,” in Proceedings of the 25th ACM SIGKDD
+International Conference on Knowledge Discovery and Data Mining, 2019.
+17
+
+[8] NumPy Developers, numpy.random.choice, 2025, accessed: 2025-01-16. [Online]. Available: https://numpy.org/doc/2.1/reference/random/generated/numpy.
+random.choice.html
+[9] Fakulta Informačnı́ch Technologiı́, “BI-PST – Pravděpodobnost a statistika –
+Přednáška 8: Limitnı́ věty,” https://courses.fit.cvut.cz/BI-PST/media/lectures/
+BI-PST-Lec08-Handout.pdf, 2024.
+
+18
+
+
